@@ -13,6 +13,9 @@
 #include "room.h"
 #include "sound.h"
 #include "tiles.h"
+#ifdef PC_PORT
+#include "port_coop.h"
+#endif
 
 typedef struct {
     Entity base;
@@ -40,6 +43,13 @@ void PlayerClone(Entity* this) {
         PlayerClone_Action1,
         PlayerClone_Action2,
     };
+
+#ifdef PC_PORT
+    if (this->type == PORT_COOP_CLONE_TYPE) {
+        Port_Coop_UpdatePlayer2(this);
+        return;
+    }
+#endif
 
     PlayerClone_Actions[this->action]((PlayerCloneEntity*)this);
 }

@@ -11,6 +11,12 @@
 #include "physics.h"
 #include "player.h"
 #include "port_coop.h"
+#include "port_netplay.h"
+
+/* Player 2 comes from a second gamepad or from the other phone. */
+static int P2Connected(void) {
+    return Port_Net_Active() || Port_Config_CoopPadConnected();
+}
 
 #define P2_SPEED 0x140
 #define P2_MAX_DX 104
@@ -28,7 +34,7 @@ void Port_Coop_Spawn(void) {
     int i;
     Entity* e;
 
-    if (!Port_Config_CoopPadConnected() || gPlayerEntity.base.prev == NULL ||
+    if (!P2Connected() || gPlayerEntity.base.prev == NULL ||
         gPlayerState.controlMode != CONTROL_ENABLED) {
         return;
     }
@@ -60,7 +66,7 @@ void Port_Coop_UpdatePlayer2(Entity* this) {
     const Entity* p1 = &gPlayerEntity.base;
     int dir, dx, dy;
 
-    if (!Port_Config_CoopPadConnected()) {
+    if (!P2Connected()) {
         DeleteThisEntity();
         return;
     }
@@ -87,7 +93,7 @@ void Port_Coop_UpdatePlayer2(Entity* this) {
         return;
     }
 
-    dir = DirectionFromDpad(Port_Config_CoopDpad());
+    dir = DirectionFromDpad(Port_Net_Active() ? Port_Net_P2Keys() : Port_Config_CoopDpad());
     if (dir >= 0) {
         this->direction = dir;
         this->speed = P2_SPEED;

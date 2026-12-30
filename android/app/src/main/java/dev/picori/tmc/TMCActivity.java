@@ -23,6 +23,27 @@ public class TMCActivity extends SDLActivity {
             | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
             | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
 
+    // Called from native code (port_netplay.c).
+    public void coopStart(boolean host, String saveName) {
+        BluetoothCoop.start(this, host, saveName);
+    }
+
+    public int coopStatus() {
+        return BluetoothCoop.status();
+    }
+
+    public void coopSend(long packet) {
+        BluetoothCoop.send(packet);
+    }
+
+    public long coopReceive(int timeoutMs) {
+        return BluetoothCoop.receive(timeoutMs);
+    }
+
+    public void coopStop() {
+        BluetoothCoop.stop();
+    }
+
     @Override
     protected String[] getLibraries() {
         return new String[] { "main" };

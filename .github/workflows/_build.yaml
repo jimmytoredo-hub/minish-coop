@@ -867,7 +867,7 @@ jobs:
         env:
           VERSION_LABEL: ${{ inputs.version_label }}
         run: |
-          APK_NAME="tmc-multi-android-${VERSION_LABEL}.apk"
+          APK_NAME="multi.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
           echo "apk_name=$APK_NAME" >> "$GITHUB_ENV"
 

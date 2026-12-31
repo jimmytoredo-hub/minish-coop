@@ -52,6 +52,7 @@ const char* Port_Rom_GetActivePatchPath(void);
 #include <algorithm>
 #include <cmath>
 #include <cstring>               /* strcmp — group-header breaks in the item toggle list */
+#include <cmath>
 #include <cstdio>                /* snprintf — dungeon selector labels */
 #include <filesystem>
 #include <string>
@@ -191,6 +192,21 @@ extern "C" void Port_ImGui_Init(SDL_Window* window, SDL_Renderer* renderer) {
      * are crisp enough at native resolution for menu use, and big
      * enough to be readable on the Deck at hand-held distance. */
     io.FontGlobalScale = 1.4f;
+    /* Smooth system font instead of ImGui's built-in pixel font. */
+    static const char* const kFonts[] = {
+        "/system/fonts/Roboto-Regular.ttf",
+        "/system/fonts/DroidSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "C:\\Windows\\Fonts\\segoeui.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+    };
+    for (const char* path : kFonts) {
+        if (FILE* f = fopen(path, "rb")) {
+            fclose(f);
+            io.Fonts->AddFontFromFileTTF(path, 14.0f);
+            break;
+        }
+    }
 #ifdef __ANDROID__
     /* Touch pass: a tablet is driven by fingers at arm's length, not a
      * pointer. Scale the whole style so every hit target clears ~48dp
@@ -741,16 +757,46 @@ static bool DrawRegionLanguageControls(bool prelaunch) {
 
 #include "port_imgui_memory_tab.inc"
 
+#include "port_netplay.h"
+
+static void DrawRibbonCoopTab(void) {
+    ImGui::TextWrapped("Two phones over Bluetooth (experimental). Pair them in Android settings first. "
+                       "Both need the same app and the same game ROM. The host is Player 1 and shares "
+                       "a copy of its save. Both games restart when connected.");
+    ImGui::Spacing();
+    if (!Port_Net_Available()) {
+        ImGui::TextUnformatted("Available on Android only.");
+        return;
+    }
+    if (ImGui::Button("Host game")) {
+        Port_Net_Start(1);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Join game")) {
+        Port_Net_Start(0);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Disconnect")) {
+        Port_Net_Stop();
+    }
+    ImGui::Text("Status: %s", Port_Net_StatusText());
+}
+
 static void DrawRibbon(void) {
     ImGuiIO& io = ImGui::GetIO();
     const float ribbonW = io.DisplaySize.x;
+#ifdef __ANDROID__
+    /* Text size follows screen height, so the menu fits small and large phones. */
+    io.FontGlobalScale = std::fmax(1.2f, std::fmin(2.6f, io.DisplaySize.y / 480.0f));
+#endif
     ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
     ImGui::SetNextWindowSize(ImVec2(ribbonW, 0), ImGuiCond_Always);
+    /* Never taller than the screen; scroll instead of running off it. */
+    ImGui::SetNextWindowSizeConstraints(ImVec2(ribbonW, 0), ImVec2(ribbonW, io.DisplaySize.y));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
     if (ImGui::Begin("##ribbon", nullptr,
                      ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-                         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_AlwaysAutoResize |
-                         ImGuiWindowFlags_NoCollapse)) {
+                         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse)) {
         /* Close button anchored to the top-right of the ribbon. The
          * persistent corner trigger sits behind the ribbon when it's
          * open, so without this button users on mouse-only or who
@@ -766,7 +812,11 @@ static void DrawRibbon(void) {
         }
         ImGui::PopStyleColor(3);
 
-        if (ImGui::BeginTabBar("##ribbonTabs", ImGuiTabBarFlags_None)) {
+        if (ImGui::BeginTabBar("##ribbonTabs", ImGuiTabBarFlags_FittingPolicyScroll)) {
+            if (ImGui::BeginTabItem("Co-op")) {
+                DrawRibbonCoopTab();
+                ImGui::EndTabItem();
+            }
             if (ImGui::BeginTabItem("Items")) {
                 DrawRibbonItemsTab();
                 ImGui::EndTabItem();

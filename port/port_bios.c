@@ -78,6 +78,8 @@ u64 DivAndModCombined(s32 num, s32 denom) {
 
 static bool sOverlayClosedWhilePaused = false;
 
+#include "port_netplay.h"
+
 static void Port_UpdateInput(void) {
     Port_ApplyLanguage();
     u16 keyinput = 0x03FF;
@@ -156,7 +158,8 @@ static void Port_UpdateInput(void) {
         }
 
         if (overlayOpen || sDebounceRelease) {
-            *(vu16*)(gIoMem + REG_OFFSET_KEYINPUT) = keyinput;
+            /* The game keeps running under a menu, so the link must too. */
+            *(vu16*)(gIoMem + REG_OFFSET_KEYINPUT) = Port_Net_Frame(keyinput);
             /* The one-frame edge cache must be cleared on this path too: the
              * event loop keeps stamping edges for keys/pad buttons the overlays
              * ignore, and a stale flag would fire the frame the overlay closes. */
@@ -189,6 +192,7 @@ static void Port_UpdateInput(void) {
      * naturally drops to 0 a few frames after the menu closes. */
     Port_SoftSlots_TickPause();
 
+    keyinput = Port_Net_Frame(keyinput);
     *(vu16*)(gIoMem + REG_OFFSET_KEYINPUT) = keyinput;
 
     /* Edge cache served its purpose for this frame's KEYINPUT — clear

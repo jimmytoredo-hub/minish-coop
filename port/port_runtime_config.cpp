@@ -288,6 +288,10 @@ Sint8 sAxisEnteredDir = 0;
  * — useful for frame-perfect rolls / spin-attack inputs. */
 std::array<bool, PORT_INPUT_COUNT> sEdgePressed{};
 std::vector<SDL_Gamepad*> sPads;
+/* Co-op: the second connected pad belongs to Player 2, not Player 1. */
+SDL_Gamepad* CoopPad() {
+    return sPads.size() >= 2 ? sPads[1] : nullptr;
+}
 std::filesystem::path sConfigPath = "config.json";
 nlohmann::json sConfigJson;
 const std::array<u32, 9> kFpsPresets = { 0, 30, 60, 75, 90, 120, 144, 150, 240 };
@@ -1539,7 +1543,8 @@ extern "C" void Port_Config_HandleEvent(const SDL_Event* e) {
                 }
             }
         }
-    } else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+    } else if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN &&
+               !(CoopPad() && e->gbutton.which == SDL_GetGamepadID(CoopPad()))) {
         Port_TouchControls_NotifyGamepadUsed();
         for (size_t i = 0; i < PORT_INPUT_COUNT; i++) {
             for (const Bind& b : sBinds[i]) {
@@ -1550,6 +1555,7 @@ extern "C" void Port_Config_HandleEvent(const SDL_Event* e) {
             }
         }
     } else if (e->type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
+               !(CoopPad() && e->gaxis.which == SDL_GetGamepadID(CoopPad())) &&
                (e->gaxis.value > kAxisThreshold || e->gaxis.value < -kAxisThreshold)) {
         Port_TouchControls_NotifyGamepadUsed();
         for (size_t i = 0; i < PORT_INPUT_COUNT; i++) {
@@ -1645,6 +1651,25 @@ extern "C" bool Port_Config_EventIsInputDown(const SDL_Event* e, PortInput input
     return false;
 }
 
+extern "C" int Port_Config_CoopPadConnected(void) {
+    return CoopPad() != nullptr;
+}
+
+extern "C" unsigned Port_Config_CoopDpad(void) {
+    SDL_Gamepad* pad = CoopPad();
+    if (!pad) {
+        return 0;
+    }
+    const Sint16 x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX);
+    const Sint16 y = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY);
+    unsigned keys = 0;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) || x > 16000) keys |= 0x10;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || x < -16000) keys |= 0x20;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP) || y < -16000) keys |= 0x40;
+    if (SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) || y > 16000) keys |= 0x80;
+    return keys;
+}
+
 extern "C" bool Port_Config_InputPressed(PortInput input) {
     if (Port_TouchControls_InputPressed(input)) {
         return true;
@@ -1676,6 +1701,9 @@ extern "C" bool Port_Config_InputPressed(PortInput input) {
             return true;
         }
         for (SDL_Gamepad* pad : sPads) {
+            if (pad == CoopPad()) {
+                continue;
+            }
             if (b.pad >= 0 && b.pad < SDL_GAMEPAD_BUTTON_COUNT && SDL_GetGamepadButton(pad, b.pad)) {
                 Port_TouchControls_NotifyGamepadUsed();
                 return true;

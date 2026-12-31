@@ -111,6 +111,9 @@ extern u8 gUpdateVisibleTiles;
 extern Manager gUnk_02033290;
 #endif
 void UpdatePlayerInput(void);
+#ifdef PC_PORT
+#include "port_coop.h"
+#endif
 void ClearHitboxList(void);
 void sub_0805EE88(void);
 void ClearAllDeletedEntities(void);
@@ -316,6 +319,9 @@ void UpdateEntities(void) {
     UpdatePriority();
     ClearHitboxList();
     CollideFollowers();
+#ifdef PC_PORT
+    Port_Coop_Spawn();
+#endif
     f = ram_UpdateEntities;
     f(0);
     ClearAllDeletedEntities();
